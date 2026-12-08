@@ -1,11 +1,16 @@
-from schemas.rides import RideCreate
-from sqlalchemy.ext.asyncio import AsyncSession
-from models import User, Vehicle
-from sqlalchemy import select
-from fastapi import HTTPException
-from datetime import datetime, timezone
-from models.ride import Ride
+from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models import User, Vehicle
+from models.ride import Ride
+from schemas.rides import RideCreate
+
+# Lagos is UTC+1 all year (no daylight saving)
+LAGOS = timezone(timedelta(hours=1))
 
 
 
@@ -88,6 +93,34 @@ async def create_ride(db: AsyncSession, user_input:RideCreate, current_user:User
     formatted_ride = format_ride(new_ride, current_user, vehicle)
 
     return {"success": True, "message": "ride created successfully", "data": formatted_ride}
+
+
+async def search_rides(db: AsyncSession, origin: str | None, destination: str | None, day: date | None):
+    query = (
+        select(Ride, User, Vehicle)
+        .join(User, Ride.driver_id == User.id)
+        .join(Vehicle, Ride.vehicle_id == Vehicle.id)
+        .where(Ride.status == "scheduled")
+        .where(Ride.departure_time > datetime.now(timezone.utc))
+    )
+
+    if origin:
+        query = query.where(Ride.origin.ilike(f"%{origin.strip()}%"))
+
+    if destination:
+        query = query.where(Ride.destination.ilike(f"%{destination.strip()}%"))
+
+    if day:
+        start = datetime.combine(day, time.min, tzinfo=LAGOS)
+        end = start + timedelta(days=1)
+        query = query.where(Ride.departure_time >= start, Ride.departure_time < end)
+
+    query = query.order_by(Ride.departure_time)
+
+    result = await db.execute(query)
+    rides = [format_ride(ride, driver, vehicle) for ride, driver, vehicle in result.all()]
+
+    return {"success": True, "message": "rides retrieved successfully", "data": rides}
 
 
 async def get_ride_by_id(db: AsyncSession, ride_id: UUID):
