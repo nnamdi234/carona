@@ -3,12 +3,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from controllers.rides import create_ride, get_ride_by_id, search_rides
 from db import get_db
 from models import User
 from schemas.rides import RideCreate
 from utils.security import get_current_user
+from controllers.rides import delete_ride
 
 router = APIRouter(prefix="/rides")
 
@@ -30,3 +30,7 @@ async def search(
 @router.get("/{ride_id}", response_model = None)
 async def get_a_ride(ride_id: UUID, db: AsyncSession = Depends(get_db)):
     return await get_ride_by_id(db, ride_id)
+
+@router.delete("/{ride_id}", response_model = None)
+async def delete_a_ride(ride_id: UUID, db: AsyncSession = Depends(get_db),  current_user: User = Depends(get_current_user)):
+    return await delete_ride(db, ride_id, current_user)

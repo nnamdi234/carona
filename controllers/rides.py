@@ -124,6 +124,7 @@ async def search_rides(db: AsyncSession, origin: str | None, destination: str | 
 
 
 async def get_ride_by_id(db: AsyncSession, ride_id: UUID):
+
     result = await db.execute(
         select(Ride, User, Vehicle)
         .join(User, Ride.driver_id == User.id)
@@ -140,3 +141,27 @@ async def get_ride_by_id(db: AsyncSession, ride_id: UUID):
 
     ride, driver, vehicle = row
     return {"success": True, "message": "ride retrieved successfully","data":format_ride(ride, driver, vehicle)}
+
+
+async def delete_ride(db: AsyncSession, ride_id: UUID, current_user: User):
+    result = await db.execute(
+        select(Ride).where(Ride.id == ride_id)
+    )
+    ride = result.scalar_one_or_none()
+
+    if ride is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Ride not found"
+        )
+
+    if ride.driver_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You csn only delete your own ride"
+        )
+
+    await db.delete(ride)
+    await db.flush()
+
+    return {"success": True, "message":"ride deleted successfully", "data":None}
