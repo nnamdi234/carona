@@ -8,6 +8,7 @@ from utils.security import get_current_user
 from models import User
 from controllers.vehicles import update_vehicle
 from schemas.vehicles import VehicleUpdate
+from controllers.vehicles import delete_vehicle
 
 router = APIRouter(prefix="/vehicles")
 
@@ -32,3 +33,7 @@ async def update(
     current_user: User = Depends(get_current_user)
 ):
     return await update_vehicle(db, vehicle_id, user_input, current_user)
+
+@router.delete("/{vehicle_id}", response_model=None)
+async def delete(vehicle_id: UUID, db: AsyncSession = Depends(get_db),current_user: User = Depends(get_current_user)):
+    return await delete_vehicle(db, vehicle_id, current_user)

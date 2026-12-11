@@ -90,3 +90,26 @@ async def update_vehicle(db: AsyncSession, vehicle_id: UUID, user_input: Vehicle
 
     return {"success": True, "message": "vehicle updated successfully", "data": vehicle}
 
+async def delete_vehicle(db: AsyncSession, vehicle_id: UUID, current_user: User):
+    result = await db.execute(
+        select(Vehicle).where(Vehicle.id == vehicle_id)
+    )
+
+    vehicle = result.scalar_one_or_none()
+
+    if vehicle is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Vehicle not found"
+        )
+
+    if vehicle.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only delete your own vehicle"
+        )
+
+    await db.delete(vehicle)
+    await db.flush()
+
+    return {"success": True, "message": "vehicle deleted successfully", "data": None}
